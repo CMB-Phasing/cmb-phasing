@@ -1,0 +1,3 @@
+planck/
+*.fits
+Live_Results/**/*.fits
