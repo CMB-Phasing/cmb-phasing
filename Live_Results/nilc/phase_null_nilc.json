@@ -4,8 +4,12 @@
   "ell_max": 2000,
   "n_mocks": 200,
   "seed": 42,
-  "timestamp": "2026-11-29 21:05:18",
-  "total_seconds": 1536.8971297740936,
+  "cs_galactic": {
+    "l_deg": 209.0,
+    "b_deg": -57.0
+  },
+  "timestamp": "2026-12-06 03:18:54",
+  "total_seconds": 1553.4742019176483,
   "significant_dls": [
     220,
     270,

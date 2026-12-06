@@ -14,6 +14,7 @@ import argparse
 import os
 
 BASE = os.environ.get("BASE", "./planck")
+RESULTS = os.environ.get("RESULTS", "./Live_Results")
 
 # --- Dipole parameters (published) ---
 H0_DIP_L = np.radians(179.53)
@@ -133,7 +134,8 @@ if __name__ == "__main__":
         f"Sep: {sep_h0_cs:.0f}°  |  CMB dipole sep from CS: {sep_cmb_cs:.0f}°",
         fontsize=11)
     plt.tight_layout()
-    out = f"{BASE}/h0_dipole_klein_{args.node}.png"
-    plt.savefig(out, bbox_inches='tight')
+    os.makedirs(RESULTS, exist_ok=True)
+    out_png = os.path.join(RESULTS, f"h0_dipole_klein_{args.node}.png")
+    plt.savefig(out_png, bbox_inches='tight')
     plt.close()
-    print(f"\nSaved: {out}")
+    print(f"\nSaved: {out_png}")

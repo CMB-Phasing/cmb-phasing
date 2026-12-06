@@ -3,6 +3,8 @@
 """
 polarity_netting_v3.py — Zero-structure on the sphere.
 Mollweide plot per map.
+Usage: python polarity_netting_v3.py --map nilc
+       python polarity_netting_v3.py --map nilc --cs
 """
 import numpy as np
 import healpy as hp
@@ -14,6 +16,7 @@ import argparse
 import os
 
 BASE = os.environ.get("BASE", "./planck")
+RESULTS = os.environ.get("RESULTS", "./Live_Results")
 MAPS = {
     "nilc":       os.path.join(BASE, "COM_CMB_IQU-nilc_2048_R3.00_full.fits"),
     "commander":  os.path.join(BASE, "COM_CMB_IQU-commander_2048_R3.00_full.fits"),
@@ -22,15 +25,31 @@ MAPS = {
 }
 MAP_MASK = os.path.join(BASE, "data/mask.fits.gz")
 ELL_MAX = 200
+RA_CS = 213.171
+DEC_CS = -59.938
 
 parser = argparse.ArgumentParser()
 parser.add_argument("--map", required=True, choices=MAPS.keys())
+parser.add_argument("--cs", action="store_true", help="Rotate so Cold Spot is at center")
 args = parser.parse_args()
+
+def make_rot(ra_cs, dec_cs):
+    theta_cs = np.pi/2 - np.radians(dec_cs)
+    phi_cs = np.radians(ra_cs)
+    alpha = np.pi - phi_cs
+    beta = theta_cs - np.pi/2
+    cz, sz = np.cos(alpha), np.sin(alpha)
+    cx, sx = np.cos(beta), np.sin(beta)
+    Rz = np.array([[cz, -sz, 0], [sz, cz, 0], [0, 0, 1]])
+    Rx = np.array([[1, 0, 0], [0, cx, -sx], [0, sx, cx]])
+    return Rx @ Rz
 
 if __name__ == "__main__":
     t0 = time.time()
     name = args.map
-    print(f"Map: {name}")
+    suffix = "_cs" if args.cs else ""
+    label = " (CS at center)" if args.cs else ""
+    print(f"Map: {name}{label}")
 
     mask, _ = hp.read_map(MAP_MASK, field=0, h=True)
     mask = np.nan_to_num(mask, nan=0.0)
@@ -57,14 +76,24 @@ if __name__ == "__main__":
     print(f"  Threshold: |T| < {threshold:.3f} sigma")
     print(f"  Zero pixels: {zero_mask.sum():.0f} ({zero_mask.sum()/len(zero_mask)*100:.1f}%)")
 
-    hp.mollview(t_norm, title=f'{name}: CMB (dipole removed, lmax=200)', cmap='RdBu_r')
-    plt.savefig(os.path.join(BASE, f"netting_v3_{name}_T.png"), bbox_inches='tight', dpi=150)
+    rot_kw = {}
+    if args.cs:
+        R = make_rot(RA_CS, DEC_CS)
+        rot_kw["rot"] = R
+
+    out_dir = os.path.join(RESULTS, name)
+    os.makedirs(out_dir, exist_ok=True)
+
+    hp.mollview(t_norm, **rot_kw, title=f'{name}: CMB{label}, lmax=200', cmap='RdBu_r')
+    out_t = os.path.join(out_dir, f"netting_v3_{name}{suffix}_T.png")
+    plt.savefig(out_t, bbox_inches='tight', dpi=150)
     plt.close()
 
-    hp.mollview(zero_mask, title=f'{name}: Zero structure |T| < {threshold:.2f} sigma', cmap='gray_r')
-    plt.savefig(os.path.join(BASE, f"netting_v3_{name}_zero.png"), bbox_inches='tight', dpi=150)
+    hp.mollview(zero_mask, **rot_kw, title=f'{name}: Zero structure{label} |T| < {threshold:.2f} sigma', cmap='gray_r')
+    out_z = os.path.join(out_dir, f"netting_v3_{name}{suffix}_zero.png")
+    plt.savefig(out_z, bbox_inches='tight', dpi=150)
     plt.close()
 
-    print(f"  Saved: netting_v3_{name}_T.png")
-    print(f"  Saved: netting_v3_{name}_zero.png")
+    print(f"  Saved: {out_t}")
+    print(f"  Saved: {out_z}")
     print(f"  Time: {time.time()-t0:.0f}s")

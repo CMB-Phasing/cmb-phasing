@@ -11,6 +11,7 @@ import argparse
 import os
 
 BASE = os.environ.get("BASE", "./planck")
+RESULTS = os.environ.get("RESULTS", "./Live_Results")
 MAPS = {
     "commander": f"{BASE}/COM_CMB_IQU-commander_2048_R3.00_full.fits",
     "nilc":      f"{BASE}/COM_CMB_IQU-nilc_2048_R3.00_full.fits",
@@ -116,8 +117,10 @@ if __name__ == "__main__":
     plt.colorbar(sc3, ax=axes[1], label='R/√N')
 
     plt.tight_layout()
-    out = f"{BASE}/waveform_azimuthal_{args.map}.png"
-    plt.savefig(out, bbox_inches='tight')
+    out_dir = os.path.join(RESULTS, args.map)
+    os.makedirs(out_dir, exist_ok=True)
+    out_png = os.path.join(out_dir, f"waveform_azimuthal_{args.map}")
+    plt.savefig(out_png, bbox_inches='tight')
     plt.close()
-    print(f"  Saved: {out}")
+    print(f"  Saved: {out_png}")
     print(f"  Total: {time.time()-t0:.1f}s")

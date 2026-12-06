@@ -1,4 +1,5 @@
- 
+
+#!/usr/bin/env python3
 """
 excursion_set.py — Cold/hot spot counts vs threshold.
 Compares observed n(ν) to Gaussian (Peacock & Dodds 1994) prediction.
@@ -13,6 +14,7 @@ import time, json, argparse
 import os
 
 BASE = os.environ.get("BASE", "./planck")
+RESULTS = os.environ.get("RESULTS", "./Live_Results")
 MAPS = {
     "nilc":       f"{BASE}/COM_CMB_IQU-nilc_2048_R3.00_full.fits",
     "commander":  f"{BASE}/COM_CMB_IQU-commander_2048_R3.00_full.fits",
@@ -25,11 +27,8 @@ ELL_MAX = 200
 parser = argparse.ArgumentParser()
 parser.add_argument("--map", required=True, choices=MAPS.keys())
 parser.add_argument("--recenter", action="store_true",
-                    help="Recenter on Cold Spot (RA 49, Dec -20)")
+                    help="Recenter on Cold Spot (galactic l=209, b=-57)")
 args = parser.parse_args()
-
-CS_RA = np.radians(49.0)
-CS_DEC = np.radians(-20.0)
 
 def bin_to_2d(values, valid_mask, lat, lon, n_lat, n_lon, lat_bins, lon_bins):
     grid = np.zeros((n_lat, n_lon))
@@ -40,16 +39,9 @@ def bin_to_2d(values, valid_mask, lat, lon, n_lat, n_lon, lat_bins, lon_bins):
     np.add.at(count, (lat_idx[valid_mask], lon_idx[valid_mask]), 1)
     count[count == 0] = 1
     grid /= count
-    return grid
+    return grid, (count > 1)
 
 def excursion_set_gaussian(sigma, nu):
-    """
-    Peacock & Dodds (1994) excursion set.
-    n(ν) = (1/√(2π)) * (ν/σ) * exp(-ν²/2)
-    where σ is the RMS of the smoothed field and ν is the threshold in units of σ.
-    This gives the number density of peaks/voids per unit volume.
-    For our 2D grid, we scale to total pixels.
-    """
     return (1.0 / np.sqrt(2*np.pi)) * (nu / sigma) * np.exp(-nu**2 / 2.0)
 
 if __name__ == "__main__":
@@ -65,7 +57,9 @@ if __name__ == "__main__":
     # Recenter if requested
     if args.recenter:
         print("  Recentering on Cold Spot...")
-        rot = hp.Rotator(rot=(np.degrees(CS_RA), np.degrees(CS_DEC)))
+        cs_colat = np.pi/2 - np.radians(-57.0)
+        cs_lon   = np.radians(209.0)
+        rot = hp.Rotator(rot=(cs_colat, cs_lon))
         temp = rot.rotate_map_alms(temp)
 
     # Mask
@@ -99,10 +93,7 @@ if __name__ == "__main__":
     lon_bins = np.linspace(0, 2*np.pi, n_lon + 1)
 
     print("  Binning to 2D...")
-    t_2d = bin_to_2d(t_norm, valid, lat, lon, n_lat, n_lon, lat_bins, lon_bins)
-
-    # Mask the 2D grid (pixels that had no valid HEALPix pixels)
-    grid_mask = (t_2d != 0)
+    t_2d, grid_mask = bin_to_2d(t_norm, valid, lat, lon, n_lat, n_lon, lat_bins, lon_bins)
 
     # --- Count connected components at each threshold ---
     print("\n  Counting connected components...")
@@ -113,33 +104,23 @@ if __name__ == "__main__":
     area_hot = []
 
     for nu in thresholds:
-        # Cold: pixels below -nu
         cold_mask_2d = (t_2d < -nu) & grid_mask
-        # Hot: pixels above +nu
         hot_mask_2d = (t_2d > nu) & grid_mask
 
-        # Label connected components (4-connectivity)
-        labeled_c, n_c = label(cold_mask_2d)
-        labeled_h, n_h = label(hot_mask_2d)
+        _, n_c = label(cold_mask_2d)
+        _, n_h = label(hot_mask_2d)
 
         n_cold.append(n_c)
         n_hot.append(n_h)
         area_cold.append(cold_mask_2d.sum())
         area_hot.append(hot_mask_2d.sum())
 
-        if len(thresholds) % 5 == 0 or nu == thresholds[-1]:
-            pass  # no per-iteration print needed, it's fast
-
     print(f"  Done. {time.time()-t0:.1f}s")
 
-    # --- Gaussian prediction (scaled) ---
-    # The excursion set formula gives peaks per unit volume.
-    # For a 2D grid, we scale: n_gauss(ν) = N_pixels * (1/√(2π)) * (ν/σ_grid) * exp(-ν²/2) * Δν
-    # where σ_grid is the grid-level RMS and Δν is the threshold spacing.
-    # We normalize both observed and Gaussian to their peak for comparison.
+    # --- Gaussian prediction (relative shape) ---
     sigma_grid = t_2d[grid_mask].std()
-    d_nu = thresholds[1] - thresholds[0]
-    n_gauss = excursion_set_gaussian(sigma_grid, thresholds) * len(thresholds)  # relative shape
+    n_gauss = excursion_set_gaussian(sigma_grid, thresholds)
+    n_gauss = n_gauss / n_gauss.max()
 
     # --- Print table ---
     print(f"\n{'='*70}")
@@ -174,16 +155,22 @@ if __name__ == "__main__":
 
     plt.suptitle('Excursion Set Analysis', fontsize=12)
     plt.tight_layout()
-    out = f"{BASE}/excursion_{args.map}{'_recenter' if args.recenter else ''}.png"
-    plt.savefig(out, bbox_inches='tight')
-    plt.close()
-    print(f"  Saved: {out}")
 
-    # --- Save JSON ---
+    # --- Save (into map subdirectory) ---
+    out_dir = os.path.join(RESULTS, args.map)
+    os.makedirs(out_dir, exist_ok=True)
+    suffix = f"{'_recenter' if args.recenter else ''}"
+
+    out_png = os.path.join(out_dir, f"excursion_{args.map}{suffix}.png")
+    plt.savefig(out_png, bbox_inches='tight')
+    plt.close()
+    print(f"  Saved: {out_png}")
+
     save = {
         "map": args.map,
         "recentered": args.recenter,
         "ell_max": ELL_MAX,
+        "cs_galactic": {"l_deg": 209.0, "b_deg": -57.0},
         "t_mean": float(t_mean),
         "t_std": float(t_std),
         "sigma_grid": float(sigma_grid),
@@ -196,7 +183,7 @@ if __name__ == "__main__":
         "timestamp": time.strftime("%Y-%m-%d %H:%M:%S"),
         "total_seconds": time.time() - t0,
     }
-    out_json = f"{BASE}/excursion_{args.map}{'_recenter' if args.recenter else ''}.json"
+    out_json = os.path.join(out_dir, f"excursion_{args.map}{suffix}.json")
     with open(out_json, "w") as f:
         json.dump(save, f, indent=2)
     print(f"  Saved: {out_json}")

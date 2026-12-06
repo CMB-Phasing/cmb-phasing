@@ -2,9 +2,9 @@ cff-version: 1.2.0
 message: "If you use this work, please cite it as below."
 title: "CMB phase structure + recentering diagnostic"
 authors:
-  - name: "CMB-Phasing"
-version: 1.0
-date-released: 2026-12-03
+  - name: "T. H. Phasing"
+version: 1.0.1
+date-released: 2026-12-06
 url: "https://github.com/CMB-Phasing/cmb-phasing"
 identifiers:
   - type: doi

@@ -1,7 +1,9 @@
  
+#!/usr/bin/env python3
 """
-Phase-null R/sqrt(N) test.
-Usage: python phase_null.py --map nilc --recenter
+phase_null.py — Phase-null R/sqrt(N) test.
+Usage: python phase_null.py --map nilc
+       python phase_null.py --map nilc --recenter
 """
 import numpy as np
 import healpy as hp
@@ -12,19 +14,21 @@ import os
 def idx(l, m): return l*(l+1)//2 + m
 
 BASE = os.environ.get("BASE", "./planck")
+RESULTS = os.environ.get("RESULTS", "./Live_Results")
 MAPS = {
     "nilc":       f"{BASE}/COM_CMB_IQU-nilc_2048_R3.00_full.fits",
     "commander":  f"{BASE}/COM_CMB_IQU-commander_2048_R3.00_full.fits",
     "sevem":      f"{BASE}/COM_CMB_IQU-sevem_2048_R3.00_full.fits",
     "smica":      f"{BASE}/COM_CMB_IQU-smica_2048_R3.00_full.fits",
 }
-MASK = f"{BASE}/data/mask.fits.gz"
 ELL_MAX = 2000
 N_MOCKS = 200
-N_WORKERS = 48
+N_WORKERS = os.cpu_count() or 4
 SEED = 42
-CS_RA = np.radians(49.0)   # Cold Spot
-CS_DEC = np.radians(-20.0)
+
+# Cold Spot in galactic coordinates (map native frame)
+CS_GAL_L = np.radians(209.0)
+CS_GAL_B = np.radians(-57.0)
 
 def compute_dl_vec(alm, dl, ell_max):
     phases = np.angle(alm)
@@ -60,10 +64,11 @@ if __name__ == "__main__":
     nside = hp.get_nside(temp)
     print(f"  Nside={nside}")
 
-    # Optional: rotate so Cold Spot is at the pole
+    # Optional: rotate so Cold Spot is at the north pole
     if args.recenter:
         print("  Recentering on Cold Spot...")
-        rot = hp.Rotator(rot=(np.degrees(CS_RA), np.degrees(CS_DEC)))
+        cs_colat = np.pi/2 - CS_GAL_B
+        rot = hp.Rotator(rot=(cs_colat, CS_GAL_L))
         temp = rot.rotate_map_alms(temp)
 
     # a_lm
@@ -122,15 +127,18 @@ if __name__ == "__main__":
                         "mock_99": mock_99, "percentile": pct})
         print(f"{dl:>5} {obs:>8.3f} {mock_med:>9.3f} {mock_99:>9.3f} {pct:>11.1f}%  {status}")
 
-    # SAVE
+    # --- Save (into map subdirectory) ---
+    out_dir = os.path.join(RESULTS, args.map)
+    os.makedirs(RESULTS, exist_ok=True)
     out_name = f"phase_null_{args.map}{'_recenter' if args.recenter else ''}.json"
-    out_path = f"{BASE}/{out_name}"
+    out_path = os.path.join(out_dir, out_name)
     save = {
         "map": args.map,
         "recentered": args.recenter,
         "ell_max": ELL_MAX,
         "n_mocks": N_MOCKS,
         "seed": SEED,
+        "cs_galactic": {"l_deg": 209.0, "b_deg": -57.0},
         "timestamp": time.strftime("%Y-%m-%d %H:%M:%S"),
         "total_seconds": time.time() - t0,
         "significant_dls": significant,

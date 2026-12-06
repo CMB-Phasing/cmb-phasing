@@ -13,6 +13,7 @@ import argparse
 import os
 
 BASE = os.environ.get("BASE", "./planck")
+RESULTS = os.environ.get("RESULTS", "./Live_Results")
 MAPS = {
     "nilc":       f"{BASE}/COM_CMB_IQU-nilc_2048_R3.00_full.fits",
     "commander":  f"{BASE}/COM_CMB_IQU-commander_2048_R3.00_full.fits",
@@ -82,6 +83,9 @@ if __name__ == "__main__":
 
     plt.suptitle("CMB on Klein bottle — 4D twist (camera fixed at origin)", fontsize=12)
     plt.tight_layout()
-    plt.savefig(f"{BASE}/klein_twist_{args.map}_{args.node}.png", bbox_inches='tight')
+    out_dir = os.path.join(RESULTS, args.map)
+    os.makedirs(out_dir, exist_ok=True)
+    out = os.path.join(out_dir, f"klein_twist_{args.map}_{args.node}.png")
+    plt.savefig(out, bbox_inches='tight')
     plt.close()
-    print(f"Saved: klein_twist_{args.map}_{args.node}.png")
+    print(f"Saved: {out}")
