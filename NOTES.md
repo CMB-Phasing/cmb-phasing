@@ -64,7 +64,7 @@ The teardrop is a fingerprint of the CS, not a generic feature.
 |--------|-------------|
 | phase_null.py | Data (R/√N phase coherence) |
 | excursion_set.py | Data + Shape (cold/hot asymmetry under recentering) |
-| polarity_netting_v2.py | Data (T × |∇T| zero structure) |
+| polarity_netting_v2.py | Data (T × `|∇T|` zero structure) |
 | polarity_netting_v3.py | Data (Mollweide zero structure) |
 | map_klein.py | Shape (4D embedding, twist) |
 | h0_dipole_klein.py | Gravity + Shape (dipole alignment vs CS axis) |
