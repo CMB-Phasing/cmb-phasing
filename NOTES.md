@@ -22,14 +22,23 @@ Each "no" eliminates a dimension from being the answer.
 
 ## Schrödinger's cat
 
-[A] [B] [?] [B] [A]  →  ? = A
-[B] [A] [?] [A] [B]  →  ? = B
-
-My cat A is alive.
-My cat B is dead.
-Schrödinger's cat is the question.
+My live cat is A.
+My dead cat is B.
+Schrödinger's cat is ?.
 
 The center resolves to the state at the ends.
+
+```
+[A] [B] [?] [B] [A]  →  ? = A
+
+[B] [A] [?] [A] [B]  →  ? = B
+
+ [A] [B] [?] [B] [A]
+ [B] [A] [?] [A] [B]
+ [A] [B] [?] [B] [A]
+ [B] [A] [?] [A] [B]
+ [A] [B] [?] [B] [A]
+```
 The boundary conditions set the center.
 You pick the frame, you pick the ends, the center follows.
 
