@@ -1,3 +1,4 @@
 planck/
 *.fits
 Live_Results/**/*.fits
+__pycache__/

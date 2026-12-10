@@ -1,8 +1,9 @@
- 
+
 """
 h0_dipole_klein.py — H0 dipole on Klein Bottle, 4D twist animation.
 Maps the H0 dipole field onto the same Klein bottle surface as map_klein.py.
-Compares H0 dipole direction vs CMB dipole vs CS-antipode axis.
+Compares H0 dipole direction vs CMB dipole vs the Cold Spot axis.
+Cold Spot position comes from cs_center.py (galactic).
 """
 import numpy as np
 import healpy as hp
@@ -13,10 +14,12 @@ from mpl_toolkits.mplot3d import Axes3D
 import argparse
 import os
 
+from cs_center import CS_L, CS_B
+
 BASE = os.environ.get("BASE", "./planck")
 RESULTS = os.environ.get("RESULTS", "./Live_Results")
 
-# --- Dipole parameters (published) ---
+# --- Dipole parameters (published), galactic ---
 H0_DIP_L = np.radians(179.53)
 H0_DIP_B = np.radians(44.34)
 H0_DIP_AMP = 2.4
@@ -24,12 +27,14 @@ H0_DIP_AMP = 2.4
 CMB_DIP_L = np.radians(264.021)
 CMB_DIP_B = np.radians(48.253)
 
-CS_RA = np.radians(213.17)
-CS_DEC = np.radians(-59.94)
+# Cold Spot, galactic (from cs_center.py)
+CS_L_RAD = np.radians(CS_L)
+CS_B_RAD = np.radians(CS_B)
 
 parser = argparse.ArgumentParser()
 parser.add_argument("--node", choices=["equator", "pole"], default="equator")
 args = parser.parse_args()
+
 
 def klein_bottle_uv(u, v):
     r = 1.0 + 0.5*np.cos(u)*np.sin(v) - 0.25*np.sin(2*u)*np.cos(v)
@@ -39,18 +44,26 @@ def klein_bottle_uv(u, v):
     w = 0.25*np.sin(2*u)*np.cos(v) - 0.5*np.cos(u)*np.sin(v)
     return x, y, z, w
 
+
 def rotate_zw(z, w, t):
     ct, st = np.cos(t), np.sin(t)
     return z*ct - w*st, z*st + w*ct
+
 
 def stereographic_4d(x, y, z, w):
     scale = 1.0 / (1.0 - w)
     return x*scale, y*scale, z*scale
 
-def dipole_field(l, b, dip_l, dip_b):
-    cos_theta = (np.sin(b)*np.sin(dip_b) +
-                 np.cos(b)*np.cos(dip_b)*np.cos(l - dip_l))
-    return cos_theta
+
+def cos_angle(l1, b1, l2, b2):
+    """Cosine of the angle between two (l, b) directions, radians."""
+    return (np.sin(b1)*np.sin(b2) +
+            np.cos(b1)*np.cos(b2)*np.cos(l1 - l2))
+
+
+def sep_deg(l1, b1, l2, b2):
+    return np.degrees(np.arccos(np.clip(cos_angle(l1, b1, l2, b2), -1, 1)))
+
 
 if __name__ == "__main__":
     # Reference map for pixel grid only
@@ -60,49 +73,38 @@ if __name__ == "__main__":
 
     # Pixel coordinates in galactic (l, b)
     theta, phi = hp.pix2ang(nside, np.arange(len(temp)))
-    l = phi                  # galactic longitude
-    b = np.pi/2 - theta      # galactic latitude
+    l = phi
+    b = np.pi/2 - theta
 
     # H0 dipole field
-    h0_field = H0_DIP_AMP * dipole_field(l, b, H0_DIP_L, H0_DIP_B)
+    h0_field = H0_DIP_AMP * cos_angle(l, b, H0_DIP_L, H0_DIP_B)
 
-    # CS in galactic (J2000 conversion)
-    RA_P = np.radians(192.85948)
-    DEC_P = np.radians(27.12825)
-    L_NCP = np.radians(32.93192)
+    # Cold Spot is already galactic; no frame conversion needed
+    l_cs, b_cs = CS_L_RAD, CS_B_RAD
 
-    sin_b = (np.sin(DEC_P)*np.sin(CS_DEC) +
-             np.cos(DEC_P)*np.cos(CS_DEC)*np.cos(CS_RA - RA_P))
-    b_cs = np.arcsin(sin_b)
-    y = np.cos(CS_DEC)*np.sin(CS_RA - RA_P)
-    x = (np.cos(CS_DEC)*np.cos(CS_RA - RA_P)*np.cos(DEC_P)
-         - np.sin(CS_DEC)*np.sin(DEC_P))
-    l_cs = (np.arctan2(y, x) + L_NCP) % (2*np.pi)
+    # Separations from the Cold Spot direction, and from its antipode.
+    # A dipole is an axis, so the antipode angle is 180 - separation.
+    sep_h0_cs = sep_deg(l_cs, b_cs, H0_DIP_L, H0_DIP_B)
+    sep_cmb_cs = sep_deg(l_cs, b_cs, CMB_DIP_L, CMB_DIP_B)
+    sep_h0_cmb = sep_deg(CMB_DIP_L, CMB_DIP_B, H0_DIP_L, H0_DIP_B)
 
-    # Angular separations
-    cos_sep_h0_cs = (np.sin(b_cs)*np.sin(H0_DIP_B) +
-                     np.cos(b_cs)*np.cos(H0_DIP_B)*np.cos(l_cs - H0_DIP_L))
-    sep_h0_cs = np.degrees(np.arccos(np.clip(cos_sep_h0_cs, -1, 1)))
+    axis_h0_cs = min(sep_h0_cs, 180.0 - sep_h0_cs)
+    axis_cmb_cs = min(sep_cmb_cs, 180.0 - sep_cmb_cs)
 
-    cos_sep_cmb_cs = (np.sin(b_cs)*np.sin(CMB_DIP_B) +
-                      np.cos(b_cs)*np.cos(CMB_DIP_B)*np.cos(l_cs - CMB_DIP_L))
-    sep_cmb_cs = np.degrees(np.arccos(np.clip(cos_sep_cmb_cs, -1, 1)))
-
-    cos_sep_h0_cmb = (np.sin(CMB_DIP_B)*np.sin(H0_DIP_B) +
-                      np.cos(CMB_DIP_B)*np.cos(H0_DIP_B)*np.cos(CMB_DIP_L - H0_DIP_L))
-    sep_h0_cmb = np.degrees(np.arccos(np.clip(cos_sep_h0_cmb, -1, 1)))
-
-    print(f"CS in galactic:    l={np.degrees(l_cs):.1f}°, b={np.degrees(b_cs):.1f}°")
-    print(f"H0 dipole:         l={np.degrees(H0_DIP_L):.1f}°, b={np.degrees(H0_DIP_B):.1f}°")
-    print(f"CMB dipole:        l={np.degrees(CMB_DIP_L):.1f}°, b={np.degrees(CMB_DIP_B):.1f}°")
-    print(f"\nAngular separations:")
-    print(f"  H0 dipole vs CS-antipode axis: {sep_h0_cs:.1f}°")
-    print(f"  CMB dipole vs CS-antipode axis: {sep_cmb_cs:.1f}°")
-    print(f"  H0 dipole vs CMB dipole:        {sep_h0_cmb:.1f}°")
-    print(f"\n  If H0-CS < CMB-CS: H0 dipole aligns with dumbbell axis, not our motion.")
+    print(f"Cold Spot (galactic):  l={CS_L:.1f}°, b={CS_B:.1f}°")
+    print(f"H0 dipole:             l={np.degrees(H0_DIP_L):.1f}°, b={np.degrees(H0_DIP_B):.1f}°")
+    print(f"CMB dipole:            l={np.degrees(CMB_DIP_L):.1f}°, b={np.degrees(CMB_DIP_B):.1f}°")
+    print("\nAngular separations:")
+    print(f"  H0 dipole vs Cold Spot direction:   {sep_h0_cs:.1f}°")
+    print(f"  CMB dipole vs Cold Spot direction:  {sep_cmb_cs:.1f}°")
+    print(f"  H0 dipole vs Cold Spot axis:        {axis_h0_cs:.1f}°  (min of sep, 180-sep)")
+    print(f"  CMB dipole vs Cold Spot axis:       {axis_cmb_cs:.1f}°  (min of sep, 180-sep)")
+    print(f"  H0 dipole vs CMB dipole:            {sep_h0_cmb:.1f}°")
+    print("\n  If H0-CS axis angle < CMB-CS axis angle: the H0 dipole lies closer to")
+    print("  the Cold Spot axis than the CMB dipole does.")
 
     # Map to Klein bottle
-    u = l   # galactic longitude → azimuthal
+    u = l  # galactic longitude -> azimuthal
     if args.node == "equator":
         v = np.pi - 2*theta
     else:
@@ -110,10 +112,8 @@ if __name__ == "__main__":
 
     x4, y4, z4, w4 = klein_bottle_uv(u, v)
 
-    # Normalize for coloring
     h0_norm = (h0_field - h0_field.mean()) / h0_field.std()
 
-    # Animate
     frames = 12
     t_values = np.linspace(0, 2*np.pi, frames, endpoint=False)
 
@@ -130,8 +130,8 @@ if __name__ == "__main__":
 
     plt.suptitle(
         f"H0 Dipole on Klein Bottle — (l,b)=({np.degrees(H0_DIP_L):.0f}°,{np.degrees(H0_DIP_B):.0f}°)\n"
-        f"CS-antipode: (l,b)=({np.degrees(l_cs):.0f}°,{np.degrees(b_cs):.0f}°)  "
-        f"Sep: {sep_h0_cs:.0f}°  |  CMB dipole sep from CS: {sep_cmb_cs:.0f}°",
+        f"Cold Spot: (l,b)=({CS_L:.1f}°,{CS_B:.1f}°)  "
+        f"H0 axis angle: {axis_h0_cs:.0f}°  |  CMB dipole axis angle: {axis_cmb_cs:.0f}°",
         fontsize=11)
     plt.tight_layout()
     os.makedirs(RESULTS, exist_ok=True)

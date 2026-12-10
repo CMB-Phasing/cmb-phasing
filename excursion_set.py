@@ -3,6 +3,7 @@
 """
 excursion_set.py — Cold/hot spot counts vs threshold.
 Compares observed n(ν) to Gaussian (Peacock & Dodds 1994) prediction.
+Cold Spot position comes from cs_center.py (galactic).
 """
 import numpy as np
 import healpy as hp
@@ -12,6 +13,8 @@ import matplotlib.pyplot as plt
 from scipy.ndimage import label
 import time, json, argparse
 import os
+
+from cs_center import CS_L, CS_B
 
 BASE = os.environ.get("BASE", "./planck")
 RESULTS = os.environ.get("RESULTS", "./Live_Results")
@@ -27,7 +30,7 @@ ELL_MAX = 200
 parser = argparse.ArgumentParser()
 parser.add_argument("--map", required=True, choices=MAPS.keys())
 parser.add_argument("--recenter", action="store_true",
-                    help="Recenter on Cold Spot (galactic l=209, b=-57)")
+                    help=f"Recenter on Cold Spot (galactic l={CS_L}, b={CS_B})")
 args = parser.parse_args()
 
 def bin_to_2d(values, valid_mask, lat, lon, n_lat, n_lon, lat_bins, lon_bins):
@@ -48,44 +51,45 @@ if __name__ == "__main__":
     t0 = time.time()
     print(f"Map: {args.map}  recenter={args.recenter}")
 
-    # Load
     temp, _ = hp.read_map(MAPS[args.map], field=0, h=True)
     temp = np.nan_to_num(temp, nan=0.0)
     nside = hp.get_nside(temp)
     print(f"  Nside={nside}")
 
-    # Recenter if requested
-    if args.recenter:
-        print("  Recentering on Cold Spot...")
-        cs_colat = np.pi/2 - np.radians(-57.0)
-        cs_lon   = np.radians(209.0)
-        rot = hp.Rotator(rot=(cs_colat, cs_lon))
-        temp = rot.rotate_map_alms(temp)
-
-    # Mask
     mask, _ = hp.read_map(MASK, field=0, h=True)
     mask = np.nan_to_num(mask, nan=0.0)
+
+    if args.recenter:
+        print(f"  Recentering on Cold Spot (l={CS_L}, b={CS_B})...")
+        rot = hp.Rotator(rot=(CS_L, CS_B), deg=True)
+        lon_chk, lat_chk = rot(CS_L, CS_B, lonlat=True)
+        print(f"  Rotator sends Cold Spot to lon={lon_chk:.3f}, lat={lat_chk:.3f} (want 0, 0)")
+        temp = rot.rotate_map_pixel(temp)
+        mask = rot.rotate_map_pixel(mask)
+
     valid = mask > 0.5
     print(f"  Valid pixels: {valid.sum()} ({valid.sum()/len(valid)*100:.1f}%)")
 
-    # Remove monopole + dipole
+    # Band-limit and remove monopole + dipole (all m for l = 0, 1)
     alm = hp.map2alm(temp, lmax=ELL_MAX)
-    alm[:3] = 0
+    l_arr, _ = hp.Alm.getlm(ELL_MAX)
+    alm[l_arr < 2] = 0
     temp_clean = hp.alm2map(alm, nside)
     temp_clean = np.nan_to_num(temp_clean, nan=0.0)
     temp_clean[~valid] = 0
 
-    # Normalize
     t_mean = temp_clean[valid].mean()
     t_std = temp_clean[valid].std()
     t_norm = (temp_clean - t_mean) / t_std
     t_norm[~valid] = 0
     print(f"  T: mean={t_mean:.6f}, std={t_std:.6f}")
 
-    # 2D binning
     theta, phi = hp.pix2ang(nside, np.arange(len(temp_clean)))
     lat = np.pi/2 - theta
     lon = phi
+    if args.recenter:
+        # put the Cold Spot at the middle of the grid, not on the seam
+        lon = (phi + np.pi) % (2*np.pi)
 
     n_lat = 720
     n_lon = 1440
@@ -95,7 +99,6 @@ if __name__ == "__main__":
     print("  Binning to 2D...")
     t_2d, grid_mask = bin_to_2d(t_norm, valid, lat, lon, n_lat, n_lon, lat_bins, lon_bins)
 
-    # --- Count connected components at each threshold ---
     print("\n  Counting connected components...")
     thresholds = np.arange(0.5, 4.0, 0.1)
     n_cold = []
@@ -117,12 +120,10 @@ if __name__ == "__main__":
 
     print(f"  Done. {time.time()-t0:.1f}s")
 
-    # --- Gaussian prediction (relative shape) ---
     sigma_grid = t_2d[grid_mask].std()
     n_gauss = excursion_set_gaussian(sigma_grid, thresholds)
     n_gauss = n_gauss / n_gauss.max()
 
-    # --- Print table ---
     print(f"\n{'='*70}")
     print(f"EXCURSION SET: {args.map}{' (recentered)' if args.recenter else ''}")
     print(f"{'='*70}")
@@ -131,7 +132,6 @@ if __name__ == "__main__":
     for i, nu in enumerate(thresholds):
         print(f"{nu:>5.1f} {n_cold[i]:>8} {n_hot[i]:>8} {area_cold[i]:>10} {area_hot[i]:>10} {n_gauss[i]:>8.2f}")
 
-    # --- Plot ---
     print("\n  Rendering...")
     fig, axes = plt.subplots(1, 2, figsize=(14, 5), dpi=150)
 
@@ -156,7 +156,6 @@ if __name__ == "__main__":
     plt.suptitle('Excursion Set Analysis', fontsize=12)
     plt.tight_layout()
 
-    # --- Save (into map subdirectory) ---
     out_dir = os.path.join(RESULTS, args.map)
     os.makedirs(out_dir, exist_ok=True)
     suffix = f"{'_recenter' if args.recenter else ''}"
@@ -170,7 +169,7 @@ if __name__ == "__main__":
         "map": args.map,
         "recentered": args.recenter,
         "ell_max": ELL_MAX,
-        "cs_galactic": {"l_deg": 209.0, "b_deg": -57.0},
+        "cs_galactic": {"l_deg": CS_L, "b_deg": CS_B},
         "t_mean": float(t_mean),
         "t_std": float(t_std),
         "sigma_grid": float(sigma_grid),

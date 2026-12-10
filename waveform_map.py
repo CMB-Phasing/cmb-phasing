@@ -2,13 +2,15 @@
 #!/usr/bin/env python3
 """
 waveform_map.py — CS-centered R/√N waveform map.
-Produces a FITS map + azimuthal PNG for each Planck component-sep.
+Produces azimuthal PNG for each Planck component-sep.
 """
 import numpy as np
 import healpy as hp
 import time
 import argparse
 import os
+
+from cs_center import CS_L, CS_B
 
 BASE = os.environ.get("BASE", "./planck")
 RESULTS = os.environ.get("RESULTS", "./Live_Results")
@@ -21,8 +23,6 @@ MAPS = {
 
 ELL_MAX = 200
 CS_RADIUS = np.radians(5)
-RA_CS = 213.171
-DEC_CS = -59.938
 
 parser = argparse.ArgumentParser()
 parser.add_argument("--map", required=True, choices=MAPS.keys())
@@ -56,10 +56,10 @@ if __name__ == "__main__":
     nside = hp.get_nside(temp)
     print(f"  Nside={nside}")
 
-    # CS mask
+    # CS mask (map is in Galactic frame, so phi=l, b=pi/2-theta)
     theta, phi = hp.pix2ang(nside, np.arange(len(temp)))
-    theta_cs = np.pi/2 - np.radians(DEC_CS)
-    phi_cs = np.radians(RA_CS)
+    theta_cs = np.pi/2 - np.radians(CS_B)
+    phi_cs = np.radians(CS_L)
     cos_d = (np.sin(theta)*np.sin(theta_cs) +
              np.cos(theta)*np.cos(theta_cs)*np.cos(phi - phi_cs))
     ang_dist_cs = np.arccos(np.clip(cos_d, -1, 1))
@@ -78,16 +78,16 @@ if __name__ == "__main__":
     dell = np.clip(180.0 / np.maximum(ang_dist_cs_deg, 0.5), 2, 50).astype(int) - 2
     wave_map = Rsn[dell]
 
-    # Azimuthal PNG
+    # Azimuthal PNG (Galactic frame)
     from astropy.coordinates import SkyCoord
     import matplotlib
     matplotlib.use('Agg')
     import matplotlib.pyplot as plt
 
-    ra = np.degrees(phi)
-    dec = np.degrees(np.pi/2 - theta)
-    cs = SkyCoord(RA_CS, DEC_CS, unit='deg', frame='icrs')
-    all_c = SkyCoord(ra, dec, unit='deg', frame='icrs')
+    l = np.degrees(phi)
+    b = np.degrees(np.pi/2 - theta)
+    cs = SkyCoord(CS_L, CS_B, unit='deg', frame='galactic')
+    all_c = SkyCoord(l, b, unit='deg', frame='galactic')
     sep = cs.separation(all_c).deg
     show = sep < 50
 
@@ -116,10 +116,14 @@ if __name__ == "__main__":
     axes[1].set_xlabel('x (rad)'); axes[1].set_ylabel('y (rad)')
     plt.colorbar(sc3, ax=axes[1], label='R/√N')
 
+    for ax in axes:
+        ax.plot([0], [0], marker='o', markersize=22, markerfacecolor='none',
+                markeredgecolor='black', markeredgewidth=1.8)
+
     plt.tight_layout()
     out_dir = os.path.join(RESULTS, args.map)
     os.makedirs(out_dir, exist_ok=True)
-    out_png = os.path.join(out_dir, f"waveform_azimuthal_{args.map}")
+    out_png = os.path.join(out_dir, f"waveform_azimuthal_{args.map}.png")
     plt.savefig(out_png, bbox_inches='tight')
     plt.close()
     print(f"  Saved: {out_png}")

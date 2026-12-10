@@ -1,9 +1,11 @@
+
 #!/usr/bin/env python3
 """
 polarity_netting_v2.py — CMB x Gradient Netting.
 T * |grad T| = energy flux. Zero where wave is standing still.
 Usage: python polarity_netting_v2.py --map nilc
        python polarity_netting_v2.py --map nilc --cs
+Circle = Cold Spot.
 """
 import numpy as np
 import healpy as hp
@@ -13,6 +15,8 @@ matplotlib.use('Agg')
 import matplotlib.pyplot as plt
 import argparse
 import os
+
+from cs_center import CS_L, CS_B, cs_rotator
 
 BASE = os.environ.get("BASE", "./planck")
 RESULTS = os.environ.get("RESULTS", "./Live_Results")
@@ -24,13 +28,26 @@ MAPS = {
 }
 MAP_MASK = os.path.join(BASE, "data/mask.fits.gz")
 ELL_MAX = 200
-RA_CS = 213.171
-DEC_CS = -59.938
+T_LIM = 3.0
+F_LIM = 2.0
 
 parser = argparse.ArgumentParser()
 parser.add_argument("--map", required=True, choices=MAPS.keys())
 parser.add_argument("--cs", action="store_true", help="Center grid on Cold Spot")
 args = parser.parse_args()
+
+def to_grid(values, lat_idx, lon_idx, valid, n_lat, n_lon):
+    grid = np.zeros((n_lat, n_lon))
+    count = np.zeros((n_lat, n_lon))
+    np.add.at(grid, (lat_idx[valid], lon_idx[valid]), values[valid])
+    np.add.at(count, (lat_idx[valid], lon_idx[valid]), 1)
+    filled = count > 0
+    grid[filled] /= count[filled]
+    return grid, filled
+
+def mark_cs(ax, x, y):
+    ax.plot([x], [y], marker='o', markersize=22, markerfacecolor='none',
+            markeredgecolor='black', markeredgewidth=1.8)
 
 if __name__ == "__main__":
     t0 = time.time()
@@ -39,61 +56,54 @@ if __name__ == "__main__":
     label = " (CS-centered)" if args.cs else ""
     print(f"Map: {name}{label}")
 
-    mask, _ = hp.read_map(MAP_MASK, field=0, h=True)
-    mask = np.nan_to_num(mask, nan=0.0)
-    valid = mask > 0.5
-
-    temp, _ = hp.read_map(MAPS[name], field=0, h=True)
-    temp = np.nan_to_num(temp, nan=0.0)
+    mask = np.nan_to_num(hp.read_map(MAP_MASK, field=0), nan=0.0)
+    temp = hp.read_map(MAPS[name], field=0)
     nside = hp.get_nside(temp)
+    if hp.get_nside(mask) != nside:
+        mask = hp.ud_grade(mask, nside)
+    good = np.isfinite(temp) & (temp > -1e20)
+    valid = (mask > 0.5) & good
+    temp = np.where(good, temp, 0.0)
 
     alm = hp.map2alm(temp, lmax=ELL_MAX)
-    alm[:3] = 0
-    temp_clean = hp.alm2map(alm, nside)
-    temp_clean = np.nan_to_num(temp_clean, nan=0.0)
-    temp_clean[~valid] = 0
+    fl = np.ones(ELL_MAX + 1)
+    fl[:2] = 0.0
+    alm = hp.almxfl(alm, fl)
 
-    n_lat = 720
-    n_lon = 1440
-    lat_bins = np.linspace(-np.pi/2, np.pi/2, n_lat + 1)
-    lon_bins = np.linspace(0, 2*np.pi, n_lon + 1)
+    t_map, d_theta, d_phi_over_sin = hp.alm2map_der1(alm, nside, lmax=ELL_MAX)
+    grad_pix = np.sqrt(d_theta**2 + d_phi_over_sin**2)
 
-    theta, phi = hp.pix2ang(nside, np.arange(len(temp_clean)))
-    lat = np.pi/2 - theta
+    sig = t_map[valid].std()
+    t_pix = (t_map - t_map[valid].mean()) / sig
+    g_pix = grad_pix / sig
+    flux_pix = t_pix * g_pix
+    f_pix = (flux_pix - flux_pix[valid].mean()) / flux_pix[valid].std()
 
+    theta, phi = hp.pix2ang(nside, np.arange(len(t_pix)))
     if args.cs:
-        phi_cs = np.radians(RA_CS)
-        lon = (phi - phi_cs + np.pi) % (2*np.pi)
+        th2, ph2 = cs_rotator()(theta, phi)
+        lat = np.pi/2 - th2
+        lon = (ph2 + np.pi) % (2*np.pi)
+        cs_x, cs_y = 180.0, 0.0
     else:
+        lat = np.pi/2 - theta
         lon = phi
+        cs_x, cs_y = CS_L, CS_B
 
-    grid = np.zeros((n_lat, n_lon))
-    count = np.zeros((n_lat, n_lon))
-    lat_idx = np.clip(((lat - lat_bins[0]) / (lat_bins[1] - lat_bins[0])).astype(int), 0, n_lat-1)
-    lon_idx = np.clip(((lon - lon_bins[0]) / (lon_bins[1] - lon_bins[0])).astype(int), 0, n_lon-1)
-    np.add.at(grid, (lat_idx[valid], lon_idx[valid]), temp_clean[valid])
-    np.add.at(count, (lat_idx[valid], lon_idx[valid]), 1)
-    count[count == 0] = 1
-    t_2d = grid / count
+    n_lat, n_lon = 720, 1440
+    lat_idx = np.clip(((lat + np.pi/2) / np.pi * n_lat).astype(int), 0, n_lat-1)
+    lon_idx = np.clip((lon / (2*np.pi) * n_lon).astype(int), 0, n_lon-1)
 
-    t_valid = np.abs(t_2d) > 0
-    t_norm_2d = (t_2d - t_2d[t_valid].mean()) / t_2d[t_valid].std()
-    t_norm_2d[~t_valid] = 0
-
-    dlat = 180.0 / n_lat
-    dlon = 360.0 / n_lon
-    grad_dlat, grad_dlon = np.gradient(t_norm_2d, dlat, dlon)
-    grad_mag_2d = np.sqrt(grad_dlat**2 + grad_dlon**2)
-
-    flux_2d = t_norm_2d * grad_mag_2d
-    f_norm_2d = (flux_2d - flux_2d[t_valid].mean()) / flux_2d[t_valid].std()
-    f_norm_2d[~t_valid] = 0
+    t_norm_2d, filled = to_grid(t_pix, lat_idx, lon_idx, valid, n_lat, n_lon)
+    f_norm_2d, _ = to_grid(f_pix, lat_idx, lon_idx, valid, n_lat, n_lon)
+    t_valid = filled
 
     print(f"  T:    mean={t_norm_2d[t_valid].mean():.4f}, std={t_norm_2d[t_valid].std():.4f}")
     print(f"  Flux: mean={f_norm_2d[t_valid].mean():.4f}, std={f_norm_2d[t_valid].std():.4f}")
-    print(f"  corr(T,|gradT|): {np.corrcoef(t_norm_2d[t_valid], f_norm_2d[t_valid])[0,1]:.4f}")
+    print(f"  corr(T,|gradT|) (pixels): {np.corrcoef(t_pix[valid], g_pix[valid])[0,1]:.4f}")
+    print(f"  corr(T,flux)    (pixels): {np.corrcoef(t_pix[valid], f_pix[valid])[0,1]:.4f}")
 
-    f_2d_zero = f_norm_2d - f_norm_2d.mean()
+    f_2d_zero = np.where(t_valid, f_norm_2d - f_norm_2d[t_valid].mean(), 0.0)
     window = np.hanning(n_lat)[:, None] * np.hanning(n_lon)[None, :]
     F = np.fft.rfft2(f_2d_zero * window)
     power = np.abs(F)**2
@@ -117,30 +127,36 @@ if __name__ == "__main__":
     dominant_period = n_lon / dominant_freq if dominant_freq > 0 else float('inf')
     print(f"  FFT dominant: {dominant_freq:.2f} cycles, period={dominant_period:.1f} px = {dominant_period*360/n_lon:.1f} deg")
 
-    xlab = 'RA (deg, CS at 180)' if args.cs else 'RA (deg)'
+    if args.cs:
+        xlab, ylab = 'Longitude (deg, rotated)', 'Latitude (deg, CS at 0)'
+    else:
+        xlab, ylab = 'Galactic l (deg)', 'Galactic b (deg)'
+    ext = [0, 360, -90, 90]
     fig, axes = plt.subplots(2, 2, figsize=(18, 14), dpi=150)
 
-    t_vmin, t_vmax = np.percentile(t_norm_2d[t_valid], 2), np.percentile(t_norm_2d[t_valid], 98)
-    f_vmin, f_vmax = np.percentile(f_norm_2d[t_valid], 2), np.percentile(f_norm_2d[t_valid], 98)
-
     ax = axes[0, 0]
-    im1 = ax.imshow(t_norm_2d, aspect='auto', cmap='RdBu_r', vmin=t_vmin, vmax=t_vmax, extent=[0, 360, -90, 90])
-    ax.set_title(f'{name}: CMB{label}, lmax=200')
-    ax.set_xlabel(xlab); ax.set_ylabel('Dec (deg)')
+    im1 = ax.imshow(np.where(t_valid, t_norm_2d, np.nan), origin='lower', aspect='auto',
+                    cmap='RdBu_r', vmin=-T_LIM, vmax=T_LIM, extent=ext)
+    mark_cs(ax, cs_x, cs_y)
+    ax.set_title(f'{name}: CMB{label}, lmax={ELL_MAX}, circle = Cold Spot')
+    ax.set_xlabel(xlab); ax.set_ylabel(ylab)
     plt.colorbar(im1, ax=ax, label='T (sigma)')
 
     ax = axes[0, 1]
-    im2 = ax.imshow(f_norm_2d, aspect='auto', cmap='RdBu_r', vmin=f_vmin, vmax=f_vmax, extent=[0, 360, -90, 90])
-    ax.set_title(f'{name}: FLUX T x |grad T|{label}')
-    ax.set_xlabel(xlab); ax.set_ylabel('Dec (deg)')
-    plt.colorbar(im2, ax=ax, label='T x |grad T|')
+    im2 = ax.imshow(np.where(t_valid, f_norm_2d, np.nan), origin='lower', aspect='auto',
+                    cmap='RdBu_r', vmin=-F_LIM, vmax=F_LIM, extent=ext)
+    mark_cs(ax, cs_x, cs_y)
+    ax.set_title(f'{name}: FLUX T x |grad T|{label}, circle = Cold Spot')
+    ax.set_xlabel(xlab); ax.set_ylabel(ylab)
+    plt.colorbar(im2, ax=ax, label='flux (sigma)')
 
     ax = axes[1, 0]
     threshold = np.percentile(np.abs(f_norm_2d[t_valid]), 10)
-    zero_map = np.where(np.abs(f_norm_2d) < threshold, 1, 0)
-    ax.imshow(zero_map, aspect='auto', cmap='gray_r', extent=[0, 360, -90, 90])
-    ax.set_title(f'{name}: Zero structure |flux| < {threshold:.2f}{label}')
-    ax.set_xlabel(xlab); ax.set_ylabel('Dec (deg)')
+    zero_map = np.where(t_valid & (np.abs(f_norm_2d) < threshold), 1, 0)
+    ax.imshow(zero_map, origin='lower', aspect='auto', cmap='gray_r', extent=ext)
+    mark_cs(ax, cs_x, cs_y)
+    ax.set_title(f'{name}: Zero structure |flux| < {threshold:.2f}{label}, circle = Cold Spot')
+    ax.set_xlabel(xlab); ax.set_ylabel(ylab)
 
     ax = axes[1, 1]
     ax.plot(r_centers, power_radial / power_radial.max(), 'b-', lw=1)

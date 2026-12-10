@@ -3,9 +3,9 @@
 
 ## The question
 
-Tests the Cold Spot as a unique point in the CMB.
-Four independent analyses produce their characteristic output
-only when the CS is the reference, and break when it is not.
+Working hypotheses and untested ideas. Nothing in this file is a result. The README describes what the scripts do; this file is where I think out loud.
+
+Hypothesis (untested): Cold Spot–centered analyses produce structure that other centers don't. Test needed: repeat each analysis with control centers and compare.
 
 ## The layers
 
@@ -41,6 +41,8 @@ The center resolves to the state at the ends.
 ```
 The boundary conditions set the center.
 You pick the frame, you pick the ends, the center follows.
+
+Wave analogy (supported in the lab): Light and water waves under controlled conditions form square patterns set by their boundaries. CMB application (untested): Whether the Cold Spot acts as a boundary of that kind.
 
 ## The double slit
 

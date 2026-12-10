@@ -1,25 +1,21 @@
 
-Tests the Cold Spot as a unique point in the CMB:
-four independent analyses produce their characteristic output only when the CS is the reference, and break when it is not.
-
-# CMB Phase Structure & Recentering Diagnostic
-
-Phase structure and excursion set analysis of Planck PR3 CMB maps
-(NILC, Commander, SEVEM, SMICA; Nside=2048, R3.00).
-Recentering diagnostic showing rotation sensitivity of local phase analysis.
+Exploratory analysis of Planck PR3 CMB maps (NILC, Commander, SEVEM, SMICA; Nside=2048, R3.00), with the viewpoint recentered on the CMB Cold Spot. These are the scripts and the commands I used. Nothing here is a claim about physics; the maps are a new way of looking at the data, and controls (other centers) are still to be run.
 
 ## Scripts
 
 | File | Purpose |
 |------|---------|
-| `phase_null.py` | Phase-null R/sqrt(N) test. `--map {nilc,commander,sevem,smica} --recenter` |
+| `cs_center.py` | position + rotation self-test |
+| `cs_locate.py` | is it actually the coldest disc? |
+| `cs_check.py` | do all 4 maps agree it's cold there? |
+| `cs_scan.py` | other cold spots? |
+| `phase_null.py` | R/sqrt(N) diagnostic, not a discriminative test]. `--map {nilc,commander,sevem,smica} --recenter` |
 | `excursion_set.py` | Excursion set analysis. Same flags. |
 | `polarity_netting_v2.py` | 4-panel square netting map. `--map --cs` |
 | `polarity_netting_v3.py` | Oval (Mollweide) netting map. `--map --cs` |
 | `map_klein.py` | Fixed-camera 12-panel Klein bottle sequence. `--map --node` |
 | `h0_dipole_klein.py` | H0 dipole Klein twist. `--node` |
 | `waveform_map.py` | Azimuthal waveform map. `--map` |
-| `cs_check.py` | Cold Spot verification. |
 
 ## Outputs
 
@@ -43,8 +39,7 @@ Planck PR3 maps (not included). Download from the
 - `COM_CMB_IQU-commander_2048_R3.00_full.fits`
 - `COM_CMB_IQU-sevem_2048_R3.00_full.fits`
 - `COM_CMB_IQU-smica_2048_R3.00_full.fits`
-- `COM_CompMap_Lensing_2048_R2.00.tar`
-- `data/mask.fits.gz`
+- `COM_CompMap_Lensing_2048_R2.00.tar` (source of `data/mask.fits.gz`)
 
 Place in a directory and set:
 
@@ -56,6 +51,7 @@ Python 3, scipy, healpy, numpy, matplotlib, astropy.
 
 ## Run
 
+    bash run_cs_checks.sh
     bash run_phase_null.sh
     bash run_excursion_set.sh
     bash run_polarity_netting.sh

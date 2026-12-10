@@ -1,7 +1,12 @@
  
 #!/usr/bin/env python3
 """
-phase_null.py — Phase-null R/sqrt(N) test.
+phase_null.py — Phase-null R/sqrt(N) diagnostic.
+Quantifies how phase-quiet the CS is relative to random-phase mocks.
+NOTE: This is a diagnostic, not a discriminative test. A sphere always
+has phase-cancellation points; this measures WHERE the CS falls in the
+distribution, not whether the structure is real. Use the four-way
+cross-method comparison for that.
 Usage: python phase_null.py --map nilc
        python phase_null.py --map nilc --recenter
 """
@@ -10,6 +15,8 @@ import healpy as hp
 from multiprocessing import Pool
 import time, json, argparse
 import os
+
+from cs_center import CS_L, CS_B, cs_rotator
 
 def idx(l, m): return l*(l+1)//2 + m
 
@@ -25,10 +32,6 @@ ELL_MAX = 2000
 N_MOCKS = 200
 N_WORKERS = os.cpu_count() or 4
 SEED = 42
-
-# Cold Spot in galactic coordinates (map native frame)
-CS_GAL_L = np.radians(209.0)
-CS_GAL_B = np.radians(-57.0)
 
 def compute_dl_vec(alm, dl, ell_max):
     phases = np.angle(alm)
@@ -58,20 +61,16 @@ if __name__ == "__main__":
     t0 = time.time()
     print(f"Map: {args.map}")
 
-    # Load
     temp, _ = hp.read_map(MAPS[args.map], field=0, h=True)
     temp = np.nan_to_num(temp, nan=0.0)
     nside = hp.get_nside(temp)
     print(f"  Nside={nside}")
 
-    # Optional: rotate so Cold Spot is at the north pole
     if args.recenter:
         print("  Recentering on Cold Spot...")
-        cs_colat = np.pi/2 - CS_GAL_B
-        rot = hp.Rotator(rot=(cs_colat, CS_GAL_L))
+        rot = cs_rotator()
         temp = rot.rotate_map_alms(temp)
 
-    # a_lm
     print("Computing a_lm...")
     alm_obs = hp.map2alm(temp, lmax=ELL_MAX)
     n_modes = (ELL_MAX + 1) * (ELL_MAX + 2) // 2
@@ -86,14 +85,12 @@ if __name__ == "__main__":
     dls = list(range(20, 701, 10))
     print(f"  {len(dls)} d_l values, {N_MOCKS} mocks, {N_WORKERS} workers")
 
-    # Observed
     print("\nComputing observed R/sqrt(N)...")
     t1 = time.time()
     with Pool(N_WORKERS) as pool:
         Rsn_obs = pool.starmap(compute_dl_vec, [(alm_obs, dl, ELL_MAX) for dl in dls])
     print(f"  Done. {time.time()-t1:.1f}s")
 
-    # Mocks
     print(f"\nGenerating {N_MOCKS} mocks...")
     mock_Rsn = np.zeros((N_MOCKS, len(dls)))
     rng = np.random.default_rng(SEED)
@@ -106,7 +103,6 @@ if __name__ == "__main__":
             mock_Rsn[i] = pool.starmap(compute_dl_vec, [(alm_mock, dl, ELL_MAX) for dl in dls])
     print(f"  Mocks done. {time.time()-t0:.0f}s total")
 
-    # Compare
     print(f"\n{'='*70}")
     print(f"{'d_l':>5} {'Obs':>8} {'Mock_med':>9} {'Mock_99':>9} {'Percentile':>12}  Status")
     print("-" * 70)
@@ -127,9 +123,8 @@ if __name__ == "__main__":
                         "mock_99": mock_99, "percentile": pct})
         print(f"{dl:>5} {obs:>8.3f} {mock_med:>9.3f} {mock_99:>9.3f} {pct:>11.1f}%  {status}")
 
-    # --- Save (into map subdirectory) ---
     out_dir = os.path.join(RESULTS, args.map)
-    os.makedirs(RESULTS, exist_ok=True)
+    os.makedirs(out_dir, exist_ok=True)
     out_name = f"phase_null_{args.map}{'_recenter' if args.recenter else ''}.json"
     out_path = os.path.join(out_dir, out_name)
     save = {
@@ -138,7 +133,7 @@ if __name__ == "__main__":
         "ell_max": ELL_MAX,
         "n_mocks": N_MOCKS,
         "seed": SEED,
-        "cs_galactic": {"l_deg": 209.0, "b_deg": -57.0},
+        "cs_galactic": {"l_deg": CS_L, "b_deg": CS_B},
         "timestamp": time.strftime("%Y-%m-%d %H:%M:%S"),
         "total_seconds": time.time() - t0,
         "significant_dls": significant,

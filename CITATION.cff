@@ -3,9 +3,9 @@ message: "If you use this work, please cite it as below."
 title: "CMB phase structure + recentering diagnostic"
 authors:
   - name: "T. H. Phasing"
-version: 1.0.1
-date-released: 2026-12-06
+version: 1.1.0
+date-released: 2026-12-10
 url: "https://github.com/CMB-Phasing/cmb-phasing"
 identifiers:
   - type: doi
-    value: "10.5281/zenodo.24885187"
+    value: "10.5281/zenodo.25035646"
