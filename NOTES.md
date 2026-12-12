@@ -20,6 +20,28 @@ Hypothesis (untested): Cold Spot–centered analyses produce structure that othe
 The "what it's not" column is doing the work.
 Each "no" eliminates a dimension from being the answer.
 
+
+## Waves as state of matter
+
+| Force | State | Character |
+|-------|-------|-----------|
+| Electric | Plasma | Straight lines, bloom at nodes. |
+| Magnetic | Gas | Rotational coupling, spin attachment. |
+| Gravity | water, vapor, light | Ripples, vortices. |
+| Matter | solid, confinement | decay, shatter. |
+
+source of idea : https://www.youtube.com/watch?v=f8O3XMrC8hg
+
+## The metric
+
+R/√N phase coherence. Derived independently, then identified as the
+random-walk / dimensional-analysis toolkit from:
+
+"Hacking physics from the back of a napkin" — David Wakeham
+https://hapax.github.io/physics/teaching/hacks/napkin-hacks/
+
+Hack the tokamak → hack the planet → hack the universe.
+
 ## Schrödinger's cat
 
 My live cat is A.
@@ -72,3 +94,24 @@ The teardrop is a fingerprint of the CS, not a generic feature.
 | h0_dipole_klein.py | Gravity + Shape (dipole alignment vs CS axis) |
 | waveform_map.py | Data + Shape (teardrop uniqueness) |
 | cs_check.py | Sanity (CS is where we say it is) |
+
+## What has been done
+
+### Tested
+- 4-method, 9-frequency pipeline with mocks
+- Foreground separation (Commander/SEVEM vs NILC/SMICA)
+- d_l = 60 recentering candidate (NILC only. Not confirmed by SMICA)
+
+### Built
+- R/√N metric (derived independently)
+- 5-dimensional layer framework
+- 12-frame rotation protocol
+- Version plan: v1 CMB / v2 magnetic structure / v3 TOI
+
+### Proposed (untested)
+- Shell/wave ontology at cosmological scale
+- Cold spot = south pole of field geometry
+- Four forces as four wave types
+- Triboluminescence → Hawking → CMB chain
+- Shape: tokamak (not Klein bottle, not plain torus)
+
