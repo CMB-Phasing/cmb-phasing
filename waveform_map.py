@@ -2,7 +2,7 @@
 #!/usr/bin/env python3
 """
 waveform_map.py — CS-centered R/√N waveform map.
-Produces azimuthal PNG for each Planck component-sep.
+Produces 5 azimuthal PNGs per Planck component-sep (horizon-axis rotation).
 """
 import numpy as np
 import healpy as hp
@@ -56,7 +56,7 @@ if __name__ == "__main__":
     nside = hp.get_nside(temp)
     print(f"  Nside={nside}")
 
-    # CS mask (map is in Galactic frame, so phi=l, b=pi/2-theta)
+    # CS mask (anchored to actual CS)
     theta, phi = hp.pix2ang(nside, np.arange(len(temp)))
     theta_cs = np.pi/2 - np.radians(CS_B)
     phi_cs = np.radians(CS_L)
@@ -73,12 +73,10 @@ if __name__ == "__main__":
     Rsn = np.array([compute_dl_vec(alm_obs, dl, ELL_MAX) for dl in dls])
     print(f"  R/√N done. {time.time()-t0:.1f}s")
 
-    # Waveform map
     ang_dist_cs_deg = np.degrees(ang_dist_cs)
     dell = np.clip(180.0 / np.maximum(ang_dist_cs_deg, 0.5), 2, 50).astype(int) - 2
     wave_map = Rsn[dell]
 
-    # Azimuthal PNG (Galactic frame)
     from astropy.coordinates import SkyCoord
     import matplotlib
     matplotlib.use('Agg')
@@ -86,45 +84,59 @@ if __name__ == "__main__":
 
     l = np.degrees(phi)
     b = np.degrees(np.pi/2 - theta)
-    cs = SkyCoord(CS_L, CS_B, unit='deg', frame='galactic')
     all_c = SkyCoord(l, b, unit='deg', frame='galactic')
-    sep = cs.separation(all_c).deg
-    show = sep < 50
 
-    pa = cs.position_angle(all_c[show]).deg
-    r = np.radians(sep[show])
-    x = r * np.cos(np.radians(pa))
-    y = r * np.sin(np.radians(pa))
+    # 5 positions: face-on CS, then 4 along the galactic equator
+    centers = [
+        ("1_CS",      CS_L, CS_B),
+        ("2_eq",      0.0, 0.0),
+        ("3_90",     90.0, 0.0),
+        ("4_180",     180.0,  0.0),
+        ("5_270",     270.0, 0.0),
+    ]
 
-    fig, axes = plt.subplots(1, 2, figsize=(20, 10), dpi=200,
-                             subplot_kw={'aspect': 'equal'})
-    cmb_show = temp[show]
-
-    sc1 = axes[0].scatter(x, y, c=cmb_show, s=0.1, cmap='RdBu_r',
-                          vmin=np.percentile(cmb_show, 2),
-                          vmax=np.percentile(cmb_show, 98))
-    axes[0].set_title(f'CMB {args.map} (azimuthal, centered on CS)')
-    axes[0].set_xlabel('x (rad)'); axes[0].set_ylabel('y (rad)')
-    plt.colorbar(sc1, ax=axes[0], label='μK')
-
-    axes[1].scatter(x, y, c=cmb_show, s=0.1, cmap='RdBu_r',
-                    vmin=np.percentile(cmb_show, 2),
-                    vmax=np.percentile(cmb_show, 98))
-    sc3 = axes[1].scatter(x, y, c=wave_map[show], s=0.5, cmap='inferno',
-                          vmin=0, vmax=Rsn.max(), alpha=0.7)
-    axes[1].set_title(f'{args.map} + R/√N (azimuthal, centered on CS)')
-    axes[1].set_xlabel('x (rad)'); axes[1].set_ylabel('y (rad)')
-    plt.colorbar(sc3, ax=axes[1], label='R/√N')
-
-    for ax in axes:
-        ax.plot([0], [0], marker='o', markersize=22, markerfacecolor='none',
-                markeredgecolor='black', markeredgewidth=1.8)
-
-    plt.tight_layout()
     out_dir = os.path.join(RESULTS, args.map)
     os.makedirs(out_dir, exist_ok=True)
-    out_png = os.path.join(out_dir, f"waveform_azimuthal_{args.map}.png")
-    plt.savefig(out_png, bbox_inches='tight')
-    plt.close()
-    print(f"  Saved: {out_png}")
+
+    for label, cl, cb in centers:
+        center = SkyCoord(cl, cb, unit='deg', frame='galactic')
+        sep = center.separation(all_c).deg
+        show = sep < 50
+
+        pa = center.position_angle(all_c[show]).deg
+        r = np.radians(sep[show])
+        x = r * np.cos(np.radians(pa))
+        y = r * np.sin(np.radians(pa))
+
+        fig, axes = plt.subplots(1, 2, figsize=(20, 10), dpi=200,
+                                 subplot_kw={'aspect': 'equal'})
+        cmb_show = temp[show]
+
+        sc1 = axes[0].scatter(x, y, c=cmb_show, s=0.1, cmap='RdBu_r',
+                              vmin=np.percentile(cmb_show, 2),
+                              vmax=np.percentile(cmb_show, 98))
+        axes[0].set_title(f'CMB {args.map} ({label}: L={cl}, B={cb})')
+        axes[0].set_xlabel('x (rad)'); axes[0].set_ylabel('y (rad)')
+        plt.colorbar(sc1, ax=axes[0], label='\u03bck')
+
+        axes[1].scatter(x, y, c=cmb_show, s=0.1, cmap='RdBu_r',
+                        vmin=np.percentile(cmb_show, 2),
+                        vmax=np.percentile(cmb_show, 98))
+        sc3 = axes[1].scatter(x, y, c=wave_map[show], s=0.5, cmap='inferno',
+                              vmin=0, vmax=Rsn.max(), alpha=0.7)
+        axes[1].set_title(f'{args.map} + R/\u221aN ({label}: L={cl}, B={cb})')
+        axes[1].set_xlabel('x (rad)'); axes[1].set_ylabel('y (rad)')
+        plt.colorbar(sc3, ax=axes[1], label='R/\u221aN')
+
+        for ax in axes:
+            ax.plot([0], [0], marker='o', markersize=22,
+                    markerfacecolor='none', markeredgecolor='black',
+                    markeredgewidth=1.8)
+
+        plt.tight_layout()
+        out_png = os.path.join(out_dir, f"waveform_azimuthal_{args.map}_{label}.png")
+        plt.savefig(out_png, bbox_inches='tight')
+        plt.close()
+        print(f"  Saved: {out_png}")
+
     print(f"  Total: {time.time()-t0:.1f}s")

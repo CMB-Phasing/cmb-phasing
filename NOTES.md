@@ -32,6 +32,12 @@ Each "no" eliminates a dimension from being the answer.
 
 source of idea : https://www.youtube.com/watch?v=f8O3XMrC8hg
 
+## Chirality of the universe
+
+- **The Perfect Sphere (Superfluid Helium / $\Lambda$).** Containerless quantum-cooled helium in space forms a completely uniform, frictionless 3D sphere—just like $\Lambda$ gives space a smooth, uniform background curvature.
+- **The Mental Cut (3D Geometry).** The instant you slice that 3D sphere across any rotation or boundary, the two halves lock into a chiral pair—left and right mirror twins that can never lay uniformly over one another.
+- **The Shadow on the Sky (CMB Teardrop).** That exact geometric split shows up on our horizon wall as the balanced left-right chiral teardrop these scripts isolated in the Planck maps.
+
 ## The metric
 
 R/√N phase coherence. Derived independently, then identified as the
