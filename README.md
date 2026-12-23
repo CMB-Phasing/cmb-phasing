@@ -1,60 +1,49 @@
+ 
+# CMB-Phasing
 
-Exploratory analysis of Planck PR3 CMB maps (NILC, Commander, SEVEM, SMICA; Nside=2048, R3.00), with the viewpoint recentered on the CMB Cold Spot. These are the scripts and the commands I used. Nothing here is a claim about physics; the maps are a new way of looking at the data, and controls (other centers) are still to be run.
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.24770002.svg)](https://doi.org/10.5281/zenodo.24770002)
 
-## Scripts
+Exploratory analysis of Planck PR3 CMB maps and TOI scan-path data,
+with the viewpoint recentered on the CMB Cold Spot.
 
-| File | Purpose |
-|------|---------|
-| `cs_center.py` | position + rotation self-test |
-| `cs_locate.py` | is it actually the coldest disc? |
-| `cs_check.py` | do all 4 maps agree it's cold there? |
-| `cs_scan.py` | other cold spots? |
-| `phase_null.py` | R/sqrt(N) diagnostic, not a discriminative test]. `--map {nilc,commander,sevem,smica} --recenter` |
-| `excursion_set.py` | Excursion set analysis. Same flags. |
-| `polarity_netting_v2.py` | 4-panel square netting map. `--map --cs` |
-| `polarity_netting_v3.py` | Oval (Mollweide) netting map. `--map --cs` |
-| `map_klein.py` | Fixed-camera 12-panel Klein bottle sequence. `--map --node` |
-| `h0_dipole_klein.py` | H0 dipole Klein twist. `--node` |
-| `waveform_map.py` | Azimuthal waveform map. `--map` |
+Nothing here is a claim about physics. The maps are a new way of
+looking at the data.
 
-## Outputs
+## Versions
 
-`Live_Results/{map}/` contains PNGs and JSONs for each analysis:
-- `phase_null_{map}.json` / `phase_null_{map}_recenter.json`
-- `excursion_{map}.png` / `excursion_{map}_recenter.png`
-- `excursion_{map}.json` / `excursion_{map}_recenter.json`
-- `klein_twist_{map}_{equator,pole}.png`
-- `netting_v2_{map}.png`, `netting_v3_{map}_T.png`, `netting_v3_{map}_zero.png`
-- `netting_v2_{map}_cs.png`, `netting_v3_{map}_cs_T.png`, `netting_v3_{map}_cs_zero.png`
-- `waveform_azimuthal_{map}.png`
-`Live_Results/` (loose, map-independent):
-- `h0_dipole_klein_{equator,pole}.png`
+| Phases | Scope | Status |
+|---------|-------|--------|
+| P1 | CMB phase structure (HEALPix maps) | active |
+| P2 | Foreground maps | planned |
+| P3 | TOI scan-path Blender (9 shells) | active |
 
-## Data
+| vX.Y.Z | Releases |
+|--------|----------|
+| X | base project |
+| Y | phases started |
+| Z | new scripts or updates |
 
-Planck PR3 maps (not included). Download from the
-[Planck Legacy Archive](https://pla.esac.esa.int/):
+## P1 — CMB Phase Structure
 
-- `COM_CMB_IQU-nilc_2048_R3.00_full.fits`
-- `COM_CMB_IQU-commander_2048_R3.00_full.fits`
-- `COM_CMB_IQU-sevem_2048_R3.00_full.fits`
-- `COM_CMB_IQU-smica_2048_R3.00_full.fits`
-- `COM_CompMap_Lensing_2048_R2.00.tar` (source of `data/mask.fits.gz`)
+Scripts for R/√N diagnostics, excursion sets, polarity netting,
+Klein bottle sequences, and waveform maps on Planck PR3 component
+separation maps (NILC, Commander, SEVEM, SMICA; Nside=2048).
 
-Place in a directory and set:
+See `phase_1_cmb/` for scripts. See `NOTES.md` for hypotheses.
 
-    export BASE="/path/to/that/directory"
+## P2 — Foreground Phase Structure
 
-## Requirements
+Projects pending - Start date TBD
 
-Python 3, scipy, healpy, numpy, matplotlib, astropy.
+## P3 — TOI Blender GHz Layering
 
-## Run
+9 concentric shells (one per Planck frequency), each a point cloud
+of time-ordered scan-path samples. Blender v5.3.1
 
-    bash run_cs_checks.sh
-    bash run_phase_null.sh
-    bash run_excursion_set.sh
-    bash run_polarity_netting.sh
-    bash run_map_klein.sh
-    bash run_waveform_map.sh
-    bash run_h0_dipole_klein.sh
+
+
+## Citation
+
+T. H. Phasing. (2026).
+CMB phase structure + recentering diagnostic
+Zenodo. https://doi.org/10.5281/zenodo.24770002

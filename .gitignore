@@ -1,4 +1,9 @@
-planck/
+# Data
+*.npy
 *.fits
-Live_Results/**/*.fits
+*.blend
+phase_1_cmb/planck/
+
+# Python
 __pycache__/
+*.pyc
