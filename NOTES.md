@@ -3,9 +3,7 @@
 
 ## The question
 
-Working hypotheses and untested ideas. Nothing in this file is a result. The README describes what the scripts do; this file is where I think out loud.
-
-Hypothesis (untested): Cold Spot–centered analyses produce structure that other centers don't. Test needed: repeat each analysis with control centers and compare.
+Working hypotheses. Nothing in this file is a result. The README describes what the scripts do; this file is where I think out loud.
 
 ## The layers
 
@@ -36,6 +34,7 @@ inspiration:
 ## Chirality of the universe
 
  Jeans Instability → chirality:
+
   Two shells: He (outer, superfluid, leads) + H (inner, solid, lags)
   Collapse: He faster (fluid), H slower (solid)
   Mix at U_max collapsing → density spike → proto-stars ignite
@@ -65,6 +64,7 @@ random-walk / dimensional-analysis toolkit from:
 - David Wakeham, https://hapax.github.io/physics/teaching/hacks/napkin-hacks/
 
 Hack the tokamak → hack the planet → hack the universe.
+Physical things are able to be scaled, magnetic fields, bubbles, waves, canellation pattern, etc.
 
 ## Schrödinger's cat
 
@@ -114,6 +114,7 @@ The waveform map (R/√N as a function of angular distance from CS)
 produces a teardrop shape.
 Move the center to any other point and the shape breaks.
 The teardrop is a fingerprint of the CS, not a generic feature.
+Test: compare at 353/857 GHz where foregrounds are minimal.
 
 ## What the scripts test
 
@@ -134,17 +135,20 @@ The teardrop is a fingerprint of the CS, not a generic feature.
 - 4-method, 9-frequency pipeline with mocks
 - Foreground separation (Commander/SEVEM vs NILC/SMICA)
 - d_l = 60 recentering candidate (NILC only. Not confirmed by SMICA)
+- Control center comparison (4 antipodal pairs, no analogous R/√N asymmetry)
 
 ### Built
 - R/√N metric (derived independently)
 - 5-dimensional layer framework
 - 12-frame rotation protocol
-- Version plan: v1 CMB / v2 magnetic structure / v3 TOI
+- TOI extraction pipeline (FITS → NPY, 9 channels, 75.5B points)
+- Blender onion (9 shells, 25M pts each, arcsinh color ramp)
+- Version plan: v1 CMB / v2 foreground / v3 TOI
 
-### Proposed (untested)
+### Proposed
 - Shell/wave ontology at cosmological scale
 - Cold spot = south pole of field geometry
 - Four forces as four wave types
 - Triboluminescence → Hawking → CMB chain
 - Shape: tokamak (not Klein bottle, not plain torus)
-
+- Teardrop = foreground chord geometry (ice in the glass), not CMB-intrinsic chirality
