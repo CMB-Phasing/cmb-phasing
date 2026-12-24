@@ -4,9 +4,9 @@
 frequencies_single.py — Load one Planck TOI NPY (+ optional patch), build a Blender dot-cloud shell.
 
 Usage:
-    blender --background --frequencies_single.py -- --shell LFI27M
-    blender --background --frequencies_single.py -- --shell HFI100 --n 10000000
-    blender --background --frequencies_single.py -- --shell HFI100 --no-patch
+    blender --background --python frequencies_single.py -- --shell LFI27M
+    blender --background --python frequencies_single.py -- --shell HFI100 --n 10000000
+    blender --background --python frequencies_single.py -- --shell HFI100 --no-patch
 """
 import bpy
 import numpy as np
