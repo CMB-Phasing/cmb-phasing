@@ -9,6 +9,12 @@ with the viewpoint recentered on the CMB Cold Spot.
 Nothing here is a claim about physics. The maps are a new way of
 looking at the data.
 
+Disclaimer
+
+    This project was developed with AI assistance (Brave Ask AI). 
+    Author is not a physicist; results are exploratory and have not been peer reviewed 
+
+
 ## Versions
 
 | Phases | Scope | Status |
