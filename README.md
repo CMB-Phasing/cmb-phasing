@@ -58,6 +58,7 @@ Zenodo. https://doi.org/10.5281/zenodo.24770002
 
 CMB maps: Planck PR3 Legacy CMB Maps,
 European Space Agency, https://doi.org/10.5270/esa-zfx8b4s
+
 Time-ordered data: Planck PR2 TOI,
 Planck Collaboration, https://doi.org/10.26131/IRSA560
 
