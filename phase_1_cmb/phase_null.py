@@ -22,7 +22,6 @@ def idx(l, m): return l*(l+1)//2 + m
 
 BASE = os.environ.get("BASE", "./planck")
 RESULTS = os.environ.get("RESULTS", "./Live_Results")
-
 MAPS = {
     "nilc":       f"{BASE}/COM_CMB_IQU-nilc_2048_R3.00_full.fits",
     "commander":  f"{BASE}/COM_CMB_IQU-commander_2048_R3.00_full.fits",
@@ -30,7 +29,7 @@ MAPS = {
     "smica":      f"{BASE}/COM_CMB_IQU-smica_2048_R3.00_full.fits",
 }
 ELL_MAX = 2000
-N_MOCKS = 200
+N_MOCKS = 1000
 N_WORKERS = os.cpu_count() or 4
 SEED = 42
 
@@ -95,34 +94,36 @@ if __name__ == "__main__":
     print(f"\nGenerating {N_MOCKS} mocks...")
     mock_Rsn = np.zeros((N_MOCKS, len(dls)))
     rng = np.random.default_rng(SEED)
-    for i in range(N_MOCKS):
-        if (i+1) % 20 == 0:
-            print(f"  Mock {i+1}/{N_MOCKS}  ({time.time()-t0:.0f}s)")
-        phases = 2 * np.pi * rng.random(n_modes)
-        alm_mock = amp_per_mode * np.exp(1j * phases)
-        with Pool(N_WORKERS) as pool:
-            mock_Rsn[i] = pool.starmap(compute_dl_vec, [(alm_mock, dl, ELL_MAX) for dl in dls])
+    with Pool(N_WORKERS) as pool:
+        for i in range(N_MOCKS):
+            if (i + 1) % 100 == 0:
+                print(f"  Mock {i+1}/{N_MOCKS}  ({time.time()-t0:.0f}s)")
+            phases = 2 * np.pi * rng.random(n_modes)
+            alm_mock = amp_per_mode * np.exp(1j * phases)
+            mock_Rsn[i] = pool.starmap(compute_dl_vec,
+                                       [(alm_mock, dl, ELL_MAX) for dl in dls])
     print(f"  Mocks done. {time.time()-t0:.0f}s total")
 
     print(f"\n{'='*70}")
-    print(f"{'d_l':>5} {'Obs':>8} {'Mock_med':>9} {'Mock_99':>9} {'Percentile':>12}  Status")
+    print(f"{'d_l':>5} {'Obs':>8} {'Mock_med':>9} {'Pct':>8} {'p-val':>8}  Status")
     print("-" * 70)
     results = []
     significant = []
     for i, dl in enumerate(dls):
         obs = Rsn_obs[i]
         mock_med = np.median(mock_Rsn[:, i])
-        mock_99 = np.percentile(mock_Rsn[:, i], 99)
         pct = np.sum(mock_Rsn[:, i] < obs) / N_MOCKS * 100
+        n_exceed = np.sum(mock_Rsn[:, i] >= obs)
+        p = (1 + n_exceed) / (1 + N_MOCKS)
         status = ""
-        if pct > 99:
-            status = "<== ABOVE 99th"
+        if p < 0.01:
+            status = "<== p<0.01"
             significant.append(dl)
-        elif pct > 95:
-            status = "< 95th"
+        elif p < 0.05:
+            status = "p<0.05"
         results.append({"dl": dl, "obs": obs, "mock_median": mock_med,
-                        "mock_99": mock_99, "percentile": pct})
-        print(f"{dl:>5} {obs:>8.3f} {mock_med:>9.3f} {mock_99:>9.3f} {pct:>11.1f}%  {status}")
+                        "percentile": pct, "p_value": p})
+        print(f"{dl:>5} {obs:>8.3f} {mock_med:>9.3f} {pct:>7.1f}% {p:>8.4f}  {status}")
 
     out_dir = os.path.join(RESULTS, args.map)
     os.makedirs(out_dir, exist_ok=True)
@@ -146,7 +147,7 @@ if __name__ == "__main__":
 
     print(f"\n{'='*70}")
     if significant:
-        print(f"  {len(significant)}/{len(dls)} d_l values ABOVE 99th percentile")
+        print(f"  {len(significant)}/{len(dls)} d_l values with p<0.01")
     else:
-        print(f"  0/{len(dls)} above 99th. Null result.")
+        print(f"  0/{len(dls)} with p<0.01. Null result.")
     print(f"  Total: {time.time()-t0:.0f}s")

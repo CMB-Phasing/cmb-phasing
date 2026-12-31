@@ -7,3 +7,6 @@ phase_1_cmb/planck/
 # Python
 __pycache__/
 *.pyc
+*.blend
+*.blend[0-9]*
+*.zip

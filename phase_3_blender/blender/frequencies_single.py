@@ -15,7 +15,7 @@ import os
 import sys
 
 NPY_DIR = os.environ.get("NPY_DIR", "../planck_npy")
-BLEND_DIR = os.environ.get("OUT_BLEND", "./raw")
+BLEND_DIR = os.environ.get("OUT_BLEND", "./raw_frequencies")
 
 SHELLS = {
     "LFI27M":  {"freq": 30,  "radius": 2.00},
